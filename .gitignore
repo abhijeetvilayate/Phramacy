@@ -1,0 +1,39 @@
+# Environment & Secrets (NEVER commit real API keys or personal emails)
+.env
+.env.*
+!.env.example
+
+# Local databases
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Python / Backend
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.log
+
+# Node / Next.js Frontend
+node_modules/
+.next/
+out/
+dist/
+tsconfig.tsbuildinfo
+npm-debug.log*
+
+# Android / Gradle build outputs
+.gradle/
+.kotlin/
+local.properties
+android/build/
+android/app/build/
+
+# OS / Editor
+.idea/
+.DS_Store
+Thumbs.db

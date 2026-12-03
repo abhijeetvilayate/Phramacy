@@ -2,9 +2,11 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, Loader2, RefreshCw, Search } from "lucide-react";
+import { AlertCircle, ArrowUp, ChevronDown, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { PaperCard } from "@/components/PaperCard";
 import { PaperResult, searchPapers } from "@/lib/api";
+import { PHARMACY_DOMAIN_MODELS } from "@/lib/domains";
+import { addSearchHistoryItem } from "@/lib/history";
 
 function SearchContent() {
   const searchParams = useSearchParams();
@@ -19,6 +21,8 @@ function SearchContent() {
   const [cached, setCached] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const activeModel = PHARMACY_DOMAIN_MODELS.find((m) => m.id === initialDomain);
 
   useEffect(() => {
     setQueryInput(initialQ);
@@ -87,6 +91,11 @@ function SearchContent() {
         if (!active) return;
         setResults(res.results);
         setCached(res.cached);
+        addSearchHistoryItem({
+          query: initialQ,
+          domain: initialDomain,
+          totalResults: res.results.length,
+        });
         try {
           sessionStorage.setItem(
             "pharmaproject_last_search",
@@ -114,23 +123,6 @@ function SearchContent() {
     };
   }, [initialQ, initialDomain, router]);
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!queryInput.trim()) return;
-    try {
-      sessionStorage.removeItem("pharmaproject_last_search");
-    } catch {
-      // Ignore sessionStorage errors
-    }
-    const params = new URLSearchParams({ q: queryInput.trim() });
-    if (domainInput) params.set("domain", domainInput);
-    if (queryInput.trim() === initialQ && domainInput === initialDomain) {
-      handleRefresh();
-      return;
-    }
-    router.push(`/search?${params.toString()}`);
-  };
-
   const handleRefresh = () => {
     if (!initialQ.trim()) return;
     try {
@@ -144,6 +136,11 @@ function SearchContent() {
       .then((res) => {
         setResults(res.results);
         setCached(res.cached);
+        addSearchHistoryItem({
+          query: initialQ,
+          domain: initialDomain,
+          totalResults: res.results.length,
+        });
         try {
           sessionStorage.setItem(
             "pharmaproject_last_search",
@@ -166,57 +163,87 @@ function SearchContent() {
       });
   };
 
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!queryInput.trim()) return;
+    try {
+      sessionStorage.removeItem("pharmaproject_last_search");
+    } catch {
+      // Ignore sessionStorage errors
+    }
+    const params = new URLSearchParams({ q: queryInput.trim() });
+    if (domainInput) params.set("domain", domainInput);
+    if (queryInput.trim() === initialQ && domainInput === initialDomain) {
+      handleRefresh();
+      return;
+    }
+    router.push(`/search?${params.toString()}`);
+  };
+
   return (
     <div className="space-y-6">
+      {/* Gemini-style search composer with Domain Model selector */}
       <form
         onSubmit={handleSearch}
-        className="flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:flex-row sm:gap-3 sm:p-4"
+        className="flex flex-col gap-2.5 rounded-3xl border border-[#bfd1d9] bg-white p-3.5 shadow-md shadow-[#bfd1d9]/25 focus-within:border-[#1b4d5c] focus-within:ring-2 focus-within:ring-[#bfd1d9] sm:flex-row sm:items-center sm:gap-2.5 sm:p-3"
       >
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-slate-400 sm:top-3" />
+          <Sparkles className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#1b4d5c] sm:top-3" />
           <input
             type="text"
             value={queryInput}
             onChange={(e) => setQueryInput(e.target.value)}
-            placeholder="Search pharmacy topics, formulations, APIs..."
-            className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 pl-9 pr-4 text-base focus:border-teal-600 focus:bg-white focus:outline-none sm:text-sm"
+            placeholder="Ask a pharmacy topic, formulation, or API..."
+            className="min-h-[44px] w-full rounded-2xl bg-[#f3f7f9] py-2.5 pl-10 pr-4 text-base text-[#0e2229] placeholder:text-[#78919b] focus:bg-white focus:outline-none sm:text-sm"
           />
         </div>
-        <select
-          value={domainInput}
-          onChange={(e) => setDomainInput(e.target.value)}
-          className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-700 sm:text-sm"
-        >
-          <option value="">All Domains</option>
-          <option value="pharmaceutics">Pharmaceutics &amp; NDDS</option>
-          <option value="pharmacology">Pharmacology &amp; Toxicology</option>
-          <option value="chemistry">Pharmaceutical Chemistry</option>
-          <option value="pharmacognosy">Pharmacognosy</option>
-          <option value="clinical">Clinical Pharmacy</option>
-          <option value="regulatory">Regulatory Affairs</option>
-        </select>
+
+        <div className="relative">
+          <select
+            value={domainInput}
+            onChange={(e) => setDomainInput(e.target.value)}
+            aria-label="Pharmacy Domain Model"
+            className="min-h-[44px] w-full appearance-none rounded-full border border-[#bfd1d9] bg-[#eef5f8] py-2 pl-4 pr-8 text-sm font-semibold text-[#1b4d5c] focus:border-[#1b4d5c] focus:outline-none sm:w-auto"
+          >
+            <option value="">Omni-Pharma (All Models)</option>
+            {PHARMACY_DOMAIN_MODELS.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.shortTitle}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-3 top-3.5 h-4 w-4 text-[#1b4d5c]" />
+        </div>
+
         <button
           type="submit"
-          className="min-h-[44px] w-full rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 sm:w-auto"
+          aria-label="Search literature"
+          className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full bg-[#1b4d5c] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#143b47] sm:w-auto"
         >
-          Search
+          <span>Search</span>
+          <ArrowUp className="h-4 w-4" />
         </button>
       </form>
 
       {initialQ && !loading && !error && (
-        <div className="flex flex-col gap-1.5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 text-xs text-[#46606b] sm:flex-row sm:items-center sm:justify-between">
           <span className="break-words">
-            Showing <strong>{results.length}</strong> deduplicated results for{" "}
-            <strong>&ldquo;{initialQ}&rdquo;</strong>
+            Showing <strong className="text-[#0e2229]">{results.length}</strong> deduplicated results for{" "}
+            <strong className="text-[#0e2229]">&ldquo;{initialQ}&rdquo;</strong>
+            {activeModel ? (
+              <span className="ml-2 inline-flex rounded-full border border-[#bfd1d9] bg-[#e6eff3] px-2.5 py-0.5 font-semibold text-[#1b4d5c]">
+                {activeModel.title}
+              </span>
+            ) : null}
           </span>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="w-fit rounded-full bg-slate-100 px-2.5 py-0.5 font-medium">
+            <span className="w-fit rounded-full border border-[#bfd1d9] bg-white px-2.5 py-0.5 font-medium text-[#2c4954]">
               {cached ? "Served from Cache" : "Live Multi-Source Aggregation"}
             </span>
             <button
               type="button"
               onClick={handleRefresh}
-              className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1 rounded-full border border-[#bfd1d9] bg-[#eef5f8] px-3 py-0.5 font-semibold text-[#1b4d5c] transition hover:bg-[#bfd1d9]"
             >
               <RefreshCw className="h-3 w-3" /> Refresh Live
             </button>
@@ -225,9 +252,27 @@ function SearchContent() {
       )}
 
       {loading && (
-        <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white p-12 text-sm text-slate-600">
-          <Loader2 className="h-5 w-5 animate-spin text-teal-700" />
-          Querying Europe PMC, OpenAlex &amp; PubMed in parallel...
+        <div className="space-y-4">
+          <div className="flex items-center justify-center gap-2 rounded-full border border-[#bfd1d9] bg-white px-4 py-2.5 text-xs font-medium text-[#1b4d5c] shadow-xs sm:w-fit sm:mx-auto">
+            <Loader2 className="h-4 w-4 animate-spin text-[#1b4d5c]" />
+            <span>Querying Europe PMC, OpenAlex &amp; PubMed in parallel...</span>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            {[0, 1, 2, 3].map((slot) => (
+              <div
+                key={slot}
+                className="rounded-2xl border border-[#bfd1d9] bg-white p-5 shadow-xs"
+              >
+                <div className="flex gap-2">
+                  <div className="animate-shimmer h-5 w-20 rounded-full" />
+                  <div className="animate-shimmer h-5 w-16 rounded-full" />
+                </div>
+                <div className="animate-shimmer mt-3 h-5 w-4/5 rounded-lg" />
+                <div className="animate-shimmer mt-2 h-4 w-3/5 rounded-lg" />
+                <div className="animate-shimmer mt-4 h-16 w-full rounded-xl" />
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -239,8 +284,9 @@ function SearchContent() {
       )}
 
       {!loading && !error && results.length === 0 && initialQ && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-          No peer-reviewed papers matched this query. Try broadening your pharmaceutical terms.
+        <div className="rounded-3xl border border-[#bfd1d9] bg-white p-10 text-center text-sm text-[#46606b]">
+          No peer-reviewed papers matched this query. Try broadening your pharmaceutical terms or switching back to{" "}
+          <strong>Omni-Pharma (All Models)</strong>.
         </div>
       )}
 
@@ -251,6 +297,7 @@ function SearchContent() {
             paper={paper}
             searchQuery={initialQ}
             searchDomain={initialDomain}
+            index={idx}
           />
         ))}
       </div>
@@ -260,7 +307,7 @@ function SearchContent() {
 
 export default function SearchPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-sm text-slate-500">Loading search...</div>}>
+    <Suspense fallback={<div className="p-8 text-sm text-[#546f7a]">Loading search...</div>}>
       <SearchContent />
     </Suspense>
   );

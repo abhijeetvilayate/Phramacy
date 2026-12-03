@@ -6,10 +6,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from app.api.v1 import auth, blueprint, projects, search
 from app.core.config import get_settings
 from app.core.database import cache_client, engine, init_db
+from app.core.http_client import close_shared_http_client
 
 settings = get_settings()
 
@@ -38,6 +40,7 @@ async def lifespan(_app: FastAPI):
     _install_windows_proactor_handler()
     await init_db()
     yield
+    await close_shared_http_client()
     await cache_client.close()
     await engine.dispose()
 
@@ -49,6 +52,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=6)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
@@ -80,6 +84,7 @@ async def health_check() -> dict:
         "status": "ok",
         "environment": settings.app_env,
         "database_backend": "postgresql" if settings.is_postgres else "sqlite",
+        "cache": cache_client.stats(),
         "cors_origins": settings.cors_origin_list,
         "gemini_configured": bool(settings.gemini_api_key),
         "gemini_model": settings.gemini_model,

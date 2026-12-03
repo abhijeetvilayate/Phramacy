@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     """Application configuration loaded exclusively from environment variables."""
 
     app_env: str = "development"
-    app_name: str = "Pharmacy Research & Project-Blueprint Platform"
+    app_name: str = "PHARMELYX — Pharmacy Research & Project-Blueprint Platform"
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     cors_origin_regex: str = ""
 
@@ -42,9 +42,15 @@ class Settings(BaseSettings):
     turnstile_secret_key: str = ""
     recaptcha_secret_key: str = ""
 
-    # Pipeline tuning
+    # Pipeline tuning & scaling
     prompt_version: str = "v1.0"
     search_cache_ttl_seconds: int = 86400  # 24 hours
+    pubchem_cache_ttl_seconds: int = 604800  # 7 days
+    db_pool_size: int = 10
+    db_max_overflow: int = 20
+    db_pool_recycle_seconds: int = 300
+    mem_cache_max_entries: int = 1000
+    mem_rate_limit_max_keys: int = 5000
 
     model_config = SettingsConfigDict(
         env_file=str(_ENV_PATH),

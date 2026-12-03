@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.database import cache_client, get_db, set_rls_user_context
+from app.core.http_client import get_shared_http_client
 from app.models.db_models import User
 
 settings = get_settings()
@@ -25,6 +26,12 @@ NCBI_SEMAPHORE = asyncio.Semaphore(8)
 
 # PubChem PUG REST limit is 5 requests/sec without auth.
 PUBCHEM_SEMAPHORE = asyncio.Semaphore(4)
+
+# Protect Gemini API burst concurrency during simultaneous blueprint generations.
+GEMINI_SEMAPHORE = asyncio.Semaphore(5)
+
+# Bound concurrent Unpaywall OA lookups across simultaneous searches.
+UNPAYWALL_SEMAPHORE = asyncio.Semaphore(8)
 
 COOKIE_NAME = "pharmaproject_session"
 
@@ -210,27 +217,29 @@ async def verify_guest_captcha(captcha_token: Optional[str], request: Request, u
         )
 
     client_ip = get_client_ip(request)
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        if settings.captcha_provider == "turnstile":
-            resp = await client.post(
-                "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-                data={
-                    "secret": settings.turnstile_secret_key,
-                    "response": captcha_token,
-                    "remoteip": client_ip,
-                },
-            )
-        elif settings.captcha_provider == "recaptcha":
-            resp = await client.post(
-                "https://www.google.com/recaptcha/api/siteverify",
-                data={
-                    "secret": settings.recaptcha_secret_key,
-                    "response": captcha_token,
-                    "remoteip": client_ip,
-                },
-            )
-        else:
-            return
+    client = get_shared_http_client()
+    if settings.captcha_provider == "turnstile":
+        resp = await client.post(
+            "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+            data={
+                "secret": settings.turnstile_secret_key,
+                "response": captcha_token,
+                "remoteip": client_ip,
+            },
+            timeout=10.0,
+        )
+    elif settings.captcha_provider == "recaptcha":
+        resp = await client.post(
+            "https://www.google.com/recaptcha/api/siteverify",
+            data={
+                "secret": settings.recaptcha_secret_key,
+                "response": captcha_token,
+                "remoteip": client_ip,
+            },
+            timeout=10.0,
+        )
+    else:
+        return
 
     if resp.status_code != 200 or not resp.json().get("success", False):
         raise HTTPException(

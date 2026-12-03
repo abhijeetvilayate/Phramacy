@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -41,6 +41,8 @@ def _to_project_response(proj: UserProject, bp: Blueprint) -> ProjectResponse:
 
 @router.get("", response_model=List[ProjectResponse])
 async def list_projects(
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> List[ProjectResponse]:
@@ -50,6 +52,8 @@ async def list_projects(
         .join(Blueprint, UserProject.blueprint_id == Blueprint.id)
         .where(UserProject.user_id == user.id)
         .order_by(UserProject.updated_at.desc())
+        .limit(limit)
+        .offset(offset)
     )
     rows = (await db.execute(stmt)).all()
     return [_to_project_response(proj, bp) for proj, bp in rows]

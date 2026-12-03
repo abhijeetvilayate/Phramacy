@@ -1,18 +1,43 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 from typing import List
 from urllib.parse import quote
 
 import httpx
 
+from app.core.config import get_settings
+from app.core.database import cache_client
+from app.core.http_client import get_shared_http_client
 from app.core.security import PUBCHEM_SEMAPHORE
 from app.schemas.blueprint import MaterialItem
 
+settings = get_settings()
+
 
 async def _lookup_single_material(client: httpx.AsyncClient, item: MaterialItem) -> MaterialItem:
-    """Query PubChem PUG REST for molecular formula, weight, canonical SMILES, and GHS hazards."""
-    encoded_name = quote(item.name.strip(), safe="")
+    """Query PubChem PUG REST (with 7-day cache) for formula, weight, SMILES, and GHS hazards."""
+    cleaned_name = item.name.strip()
+    if not cleaned_name:
+        return item
+
+    name_digest = hashlib.sha256(cleaned_name.lower().encode("utf-8")).hexdigest()
+    cache_key = f"pubchem:v1:{name_digest}"
+    cached = await cache_client.get_json(cache_key)
+    if cached is not None:
+        return item.model_copy(
+            update={
+                "pubchem_cid": cached.get("pubchem_cid"),
+                "molecular_formula": cached.get("molecular_formula"),
+                "molecular_weight": cached.get("molecular_weight"),
+                "canonical_smiles": cached.get("canonical_smiles"),
+                "ghs_hazards": cached.get("ghs_hazards") or [],
+                "sds_url": cached.get("sds_url"),
+            }
+        )
+
+    encoded_name = quote(cleaned_name, safe="")
     prop_url = (
         f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/{encoded_name}"
         "/property/MolecularFormula,MolecularWeight,CanonicalSMILES/JSON"
@@ -27,15 +52,7 @@ async def _lookup_single_material(client: httpx.AsyncClient, item: MaterialItem)
             return item
         first = props[0]
         cid = first.get("CID")
-        updated = item.model_copy(
-            update={
-                "pubchem_cid": cid,
-                "molecular_formula": first.get("MolecularFormula"),
-                "molecular_weight": str(first.get("MolecularWeight")) if first.get("MolecularWeight") is not None else None,
-                "canonical_smiles": first.get("CanonicalSMILES") or first.get("ConnectivitySMILES"),
-                "sds_url": f"https://pubchem.ncbi.nlm.nih.gov/compound/{cid}#section=Safety-and-Hazards" if cid else None,
-            }
-        )
+        hazards: List[str] = []
 
         if cid:
             ghs_url = (
@@ -45,11 +62,18 @@ async def _lookup_single_material(client: httpx.AsyncClient, item: MaterialItem)
             async with PUBCHEM_SEMAPHORE:
                 ghs_resp = await client.get(ghs_url, timeout=8.0)
             if ghs_resp.status_code == 200:
-                hazards = _extract_ghs_statements(ghs_resp.json())
-                if hazards:
-                    updated = updated.model_copy(update={"ghs_hazards": hazards[:5]})
+                hazards = _extract_ghs_statements(ghs_resp.json())[:5]
 
-        return updated
+        enrichment = {
+            "pubchem_cid": cid,
+            "molecular_formula": first.get("MolecularFormula"),
+            "molecular_weight": str(first.get("MolecularWeight")) if first.get("MolecularWeight") is not None else None,
+            "canonical_smiles": first.get("CanonicalSMILES") or first.get("ConnectivitySMILES"),
+            "ghs_hazards": hazards,
+            "sds_url": f"https://pubchem.ncbi.nlm.nih.gov/compound/{cid}#section=Safety-and-Hazards" if cid else None,
+        }
+        await cache_client.set_json(cache_key, enrichment, settings.pubchem_cache_ttl_seconds)
+        return item.model_copy(update=enrichment)
     except Exception:
         return item
 
@@ -78,14 +102,14 @@ def _extract_ghs_statements(pug_view_json: dict) -> List[str]:
 
 
 async def enrich_materials_with_pubchem(materials: List[MaterialItem]) -> List[MaterialItem]:
-    """Enrich all extracted chemicals/excipients concurrently via PubChem PUG REST."""
+    """Enrich all extracted chemicals/excipients concurrently via PubChem PUG REST + cache."""
     if not materials:
         return materials
-    async with httpx.AsyncClient(follow_redirects=True) as client:
-        results = await asyncio.gather(
-            *(_lookup_single_material(client, mat) for mat in materials),
-            return_exceptions=True,
-        )
+    client = get_shared_http_client()
+    results = await asyncio.gather(
+        *(_lookup_single_material(client, mat) for mat in materials),
+        return_exceptions=True,
+    )
     enriched: List[MaterialItem] = []
     for idx, res in enumerate(results):
         enriched.append(res if isinstance(res, MaterialItem) else materials[idx])

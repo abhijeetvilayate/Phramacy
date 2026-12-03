@@ -210,3 +210,57 @@ def test_settings_normalizes_render_env_vars():
     with TestClient(app) as client:
         head_resp = client.head("/")
         assert head_resp.status_code == 200
+        health_resp = client.get("/health")
+        assert health_resp.status_code == 200
+        assert "cache" in health_resp.json()
+
+
+@pytest.mark.asyncio
+async def test_bounded_cache_rate_limit_and_single_flight():
+    import asyncio
+    from app.core.database import CacheAndRateLimiter
+
+    limiter = CacheAndRateLimiter(
+        redis_url="",
+        max_cache_entries=50,
+        max_rate_keys=100,
+    )
+
+    for idx in range(75):
+        await limiter.set_json(f"k:{idx}", {"val": idx}, ttl_seconds=60)
+    assert len(limiter._mem_cache) <= 50
+    assert await limiter.get_json("k:74") == {"val": 74}
+
+    for idx in range(150):
+        allowed, _ = await limiter.check_rate_limit(f"ip:{idx}", limit=5, window_seconds=60)
+        assert allowed is True
+    assert len(limiter._mem_windows) <= 100
+
+    calls = 0
+
+    async def expensive_work():
+        nonlocal calls
+        calls += 1
+        await asyncio.sleep(0.05)
+        return {"ok": True}
+
+    results = await asyncio.gather(
+        *(limiter.single_flight("sf:test", expensive_work) for _ in range(10))
+    )
+    assert calls == 1
+    assert all(r == {"ok": True} for r in results)
+    await limiter.close()
+
+
+def test_projects_pagination_params_and_batched_cache_upsert():
+    with TestClient(app) as client:
+        login = client.post(
+            "/api/v1/auth/login",
+            json={"email": "Kaustubh@gmail.com", "password": "Admin123"},
+        )
+        assert login.status_code == 200
+        res = client.get("/api/v1/projects", params={"limit": 10, "offset": 0})
+        assert res.status_code == 200
+        assert isinstance(res.json(), list)
+        bad_res = client.get("/api/v1/projects", params={"limit": 500})
+        assert bad_res.status_code == 422

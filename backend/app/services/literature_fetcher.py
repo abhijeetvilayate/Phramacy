@@ -9,6 +9,7 @@ import defusedxml.ElementTree as ET
 import httpx
 
 from app.core.config import get_settings
+from app.core.http_client import get_shared_http_client
 from app.core.security import NCBI_SEMAPHORE
 from app.schemas.blueprint import PaperResult
 from app.services.deduplicator import canonicalize_doi, deduplicate_and_rank
@@ -46,7 +47,12 @@ def _extract_epmc_pdf_url(item: dict) -> Optional[str]:
     return None
 
 
-async def fetch_europe_pmc(client: httpx.AsyncClient, query: str, limit: int = 12) -> List[PaperResult]:
+async def fetch_europe_pmc(
+    client: httpx.AsyncClient,
+    query: str,
+    limit: int = 12,
+    headers: Optional[Dict[str, str]] = None,
+) -> List[PaperResult]:
     """Query Europe PMC REST API with retries and lite fallback on EBI timeouts."""
     url = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
     attempts = [
@@ -56,7 +62,7 @@ async def fetch_europe_pmc(client: httpx.AsyncClient, query: str, limit: int = 1
 
     for idx, params in enumerate(attempts):
         try:
-            resp = await client.get(url, params=params, timeout=22.0)
+            resp = await client.get(url, params=params, headers=headers, timeout=10.0 if idx == 0 else 12.0)
             if resp.status_code != 200:
                 logger.warning("Europe PMC returned status %s (attempt %s): %s", resp.status_code, idx + 1, resp.text[:200])
                 if resp.status_code in (429, 500, 502, 503, 504) and idx == 0:
@@ -118,7 +124,12 @@ def _reconstruct_openalex_abstract(inverted_index: Optional[dict]) -> Optional[s
     return " ".join(positions[i] for i in sorted(positions.keys()))
 
 
-async def fetch_openalex(client: httpx.AsyncClient, query: str, limit: int = 12) -> List[PaperResult]:
+async def fetch_openalex(
+    client: httpx.AsyncClient,
+    query: str,
+    limit: int = 12,
+    headers: Optional[Dict[str, str]] = None,
+) -> List[PaperResult]:
     """Query OpenAlex Works API and automatically filter out retracted works."""
     url = "https://api.openalex.org/works"
     base_params = {
@@ -136,7 +147,7 @@ async def fetch_openalex(client: httpx.AsyncClient, query: str, limit: int = 12)
 
     for idx, params in enumerate(param_variants):
         try:
-            resp = await client.get(url, params=params, timeout=15.0)
+            resp = await client.get(url, params=params, headers=headers, timeout=15.0)
             if resp.status_code != 200:
                 logger.warning("OpenAlex returned status %s (attempt %s): %s", resp.status_code, idx + 1, resp.text[:200])
                 if resp.status_code in (401, 403, 429, 500, 502, 503) and idx + 1 < len(param_variants):
@@ -184,7 +195,12 @@ async def fetch_openalex(client: httpx.AsyncClient, query: str, limit: int = 12)
     return []
 
 
-async def fetch_pubmed(client: httpx.AsyncClient, query: str, limit: int = 12) -> List[PaperResult]:
+async def fetch_pubmed(
+    client: httpx.AsyncClient,
+    query: str,
+    limit: int = 12,
+    headers: Optional[Dict[str, str]] = None,
+) -> List[PaperResult]:
     """Query PubMed E-utilities (esearch -> efetch) throttled by NCBI_SEMAPHORE(8)."""
     esearch_url = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi"
     efetch_url = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi"
@@ -201,7 +217,7 @@ async def fetch_pubmed(client: httpx.AsyncClient, query: str, limit: int = 12) -
 
     try:
         async with NCBI_SEMAPHORE:
-            search_resp = await client.get(esearch_url, params=esearch_params, timeout=12.0)
+            search_resp = await client.get(esearch_url, params=esearch_params, headers=headers, timeout=12.0)
         if search_resp.status_code != 200:
             return []
         id_list = ((search_resp.json().get("esearchresult") or {}).get("idlist")) or []
@@ -217,7 +233,7 @@ async def fetch_pubmed(client: httpx.AsyncClient, query: str, limit: int = 12) -
             efetch_params["api_key"] = settings.ncbi_api_key
 
         async with NCBI_SEMAPHORE:
-            fetch_resp = await client.get(efetch_url, params=efetch_params, timeout=15.0)
+            fetch_resp = await client.get(efetch_url, params=efetch_params, headers=headers, timeout=15.0)
         if fetch_resp.status_code != 200:
             return []
 
@@ -282,21 +298,21 @@ async def search_literature(query: str, domain: Optional[str] = None, limit: int
     normalized_query = normalize_pharmacy_query(query, domain)
     contact = f"mailto:{settings.unpaywall_email}" if settings.unpaywall_email else "Academic Research Platform"
     headers = {
-        "User-Agent": f"PharmaProjectHub/1.0 ({contact})",
+        "User-Agent": f"PHARMELYX/1.0 ({contact})",
         "Accept": "application/json",
     }
-    async with httpx.AsyncClient(headers=headers, follow_redirects=True) as client:
-        epmc_res, openalex_res, pubmed_res = await asyncio.gather(
-            fetch_europe_pmc(client, normalized_query, limit=limit),
-            fetch_openalex(client, normalized_query, limit=limit),
-            fetch_pubmed(client, normalized_query, limit=limit),
-            return_exceptions=True,
-        )
-        combined: List[PaperResult] = []
-        for res in (epmc_res, openalex_res, pubmed_res):
-            if isinstance(res, list):
-                combined.extend(res)
+    client = get_shared_http_client()
+    epmc_res, openalex_res, pubmed_res = await asyncio.gather(
+        fetch_europe_pmc(client, normalized_query, limit=limit, headers=headers),
+        fetch_openalex(client, normalized_query, limit=limit, headers=headers),
+        fetch_pubmed(client, normalized_query, limit=limit, headers=headers),
+        return_exceptions=True,
+    )
+    combined: List[PaperResult] = []
+    for res in (epmc_res, openalex_res, pubmed_res):
+        if isinstance(res, list):
+            combined.extend(res)
 
-        deduped = deduplicate_and_rank(combined, query)
-        enriched = await enrich_oa_links(client, deduped)
-        return enriched
+    deduped = deduplicate_and_rank(combined, query)
+    enriched = await enrich_oa_links(client, deduped)
+    return enriched

@@ -87,7 +87,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   if (loading && !isLoginRoute) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-sm text-slate-600">
-        <Loader2 className="h-6 w-6 animate-spin text-teal-700" />
+        <Loader2 className="h-6 w-6 animate-spin text-[#1b4d5c]" />
         <span>Verifying session...</span>
       </div>
     );
@@ -96,7 +96,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   if (!user && !isLoginRoute) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-sm text-slate-600">
-        <Loader2 className="h-6 w-6 animate-spin text-teal-700" />
+        <Loader2 className="h-6 w-6 animate-spin text-[#1b4d5c]" />
         <span>Redirecting to sign in...</span>
       </div>
     );
@@ -105,7 +105,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   if (user && isLoginRoute) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-sm text-slate-600">
-        <Loader2 className="h-6 w-6 animate-spin text-teal-700" />
+        <Loader2 className="h-6 w-6 animate-spin text-[#1b4d5c]" />
         <span>Opening workspace...</span>
       </div>
     );

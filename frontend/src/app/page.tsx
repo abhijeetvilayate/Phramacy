@@ -1,171 +1,185 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowUp, ChevronDown, Sparkles } from "lucide-react";
 import {
-  Atom,
-  BookOpenCheck,
-  FileCheck2,
-  FlaskConical,
-  Leaf,
-  Microscope,
-  Search,
-  Stethoscope,
-} from "lucide-react";
-import { SafetyBanner } from "@/components/SafetyBanner";
+  DOMAIN_SELECTED_EVENT,
+  PHARMACY_DOMAIN_MODELS,
+  dispatchDomainSelection,
+} from "@/lib/domains";
 
-const PHARMACY_DOMAINS = [
-  {
-    id: "pharmaceutics",
-    title: "Pharmaceutics & NDDS",
-    subtitle: "Solid lipid nanoparticles, hydrogels, liposomal & sustained release systems",
-    sampleQuery: "curcumin solid lipid nanoparticles",
-    icon: FlaskConical,
-  },
-  {
-    id: "pharmacology",
-    title: "Pharmacology & Toxicology",
-    subtitle: "In-vivo models, receptor assays, pharmacokinetics & safety profiling",
-    sampleQuery: "metformin cardioprotective wistar rat",
-    icon: Microscope,
-  },
-  {
-    id: "chemistry",
-    title: "Pharmaceutical Chemistry",
-    subtitle: "CADD, molecular docking, synthesis & structure-activity relationships",
-    sampleQuery: "molecular docking EGFR quinazoline synthesis",
-    icon: Atom,
-  },
-  {
-    id: "pharmacognosy",
-    title: "Pharmacognosy",
-    subtitle: "Herbal standardization, HPTLC fingerprinting & phytochemical extraction",
-    sampleQuery: "ashwagandha withanolide HPTLC standardization",
-    icon: Leaf,
-  },
-  {
-    id: "clinical",
-    title: "Clinical Pharmacy & Pharmacovigilance",
-    subtitle: "ADR monitoring, drug utilization cohorts & therapeutic drug monitoring",
-    sampleQuery: "pharmacovigilance adverse drug reaction cohort",
-    icon: Stethoscope,
-  },
-  {
-    id: "regulatory",
-    title: "Regulatory Affairs",
-    subtitle: "ICH stability guidelines, GMP validation, bioequivalence & dossier prep",
-    sampleQuery: "ICH Q1A stability testing bioequivalence",
-    icon: FileCheck2,
-  },
-];
-
-export default function HomePage() {
+function HomeComposerContent() {
   const router = useRouter();
-  const [query, setQuery] = useState("");
-  const [selectedDomain, setSelectedDomain] = useState<string>("");
+  const searchParams = useSearchParams();
+  const urlDomain = searchParams.get("domain") || "";
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = query.trim();
+  const [query, setQuery] = useState("");
+  const [selectedDomain, setSelectedDomain] = useState<string>(urlDomain);
+
+  useEffect(() => {
+    setSelectedDomain(urlDomain);
+  }, [urlDomain]);
+
+  useEffect(() => {
+    const handleDomainEvent = (event: Event) => {
+      const custom = event as CustomEvent<string>;
+      setSelectedDomain(custom.detail || "");
+    };
+    window.addEventListener(DOMAIN_SELECTED_EVENT, handleDomainEvent);
+    return () => {
+      window.removeEventListener(DOMAIN_SELECTED_EVENT, handleDomainEvent);
+    };
+  }, []);
+
+  const activeModel = PHARMACY_DOMAIN_MODELS.find((m) => m.id === selectedDomain);
+  const quickPrompts = activeModel
+    ? activeModel.samplePrompts
+    : [
+        "curcumin solid lipid nanoparticles",
+        "aloe vera face wash formulation",
+        "ashwagandha withanolide HPTLC standardization",
+        "molecular docking EGFR quinazoline synthesis",
+      ];
+
+  const handleDomainSelectChange = (nextDomain: string) => {
+    setSelectedDomain(nextDomain);
+    dispatchDomainSelection(nextDomain);
+    router.replace(nextDomain ? `/?domain=${encodeURIComponent(nextDomain)}` : "/");
+  };
+
+  const runSearch = (searchText: string, domainId = selectedDomain) => {
+    const trimmed = searchText.trim();
     if (!trimmed) return;
     const params = new URLSearchParams({ q: trimmed });
-    if (selectedDomain) params.set("domain", selectedDomain);
+    if (domainId) params.set("domain", domainId);
     router.push(`/search?${params.toString()}`);
   };
 
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    runSearch(query, selectedDomain);
+  };
+
   return (
-    <div className="space-y-6 sm:space-y-8">
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:rounded-3xl sm:p-10">
-        <div className="max-w-3xl space-y-3 sm:space-y-4">
-          <div className="inline-flex flex-wrap items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-[11px] font-semibold text-teal-800 sm:text-xs">
-            <BookOpenCheck className="h-3.5 w-3.5 shrink-0" />
-            <span>Live Europe PMC • OpenAlex • PubMed • Unpaywall • PubChem</span>
+    <div className="mx-auto flex min-h-[calc(100vh-9rem)] max-w-4xl flex-col justify-center py-6">
+      <section className="w-full">
+        <div className="animate-fade-up mx-auto max-w-3xl text-center">
+          <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-[#bfd1d9] bg-[#e6eff3] px-3.5 py-1 text-xs font-semibold text-[#1b4d5c] shadow-xs">
+            <Sparkles className="animate-sparkle h-3.5 w-3.5" />
+            <span>
+              {activeModel
+                ? `Active Model: ${activeModel.title}`
+                : "Omni-Pharma • Europe PMC • OpenAlex • PubMed • PubChem"}
+            </span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-            Turn Peer-Reviewed Pharmacy Literature into Actionable Lab Blueprints
+
+          <h1 className="mt-4 bg-gradient-to-r from-[#0e2229] via-[#1b4d5c] to-[#4c7d8f] bg-clip-text text-3xl font-bold tracking-tight text-transparent sm:text-5xl sm:leading-tight">
+            What pharmacy project are we blueprinting?
           </h1>
-          <p className="text-sm leading-relaxed text-slate-600 sm:text-base">
-            Search open biomedical repositories in real time, deduplicate DOIs, and
-            extract structured reagents, analytical instruments, PubChem safety profiles,
-            and IAEC/IRB regulatory checklists.
+          <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-[#46606b] sm:text-base">
+            Pick a Pharmacy Domain Model inside the composer, ask for a formulation,
+            molecule, or thesis topic, and generate structured laboratory blueprints.
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-2.5 sm:mt-6 sm:flex-row sm:gap-3">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-3.5 h-5 w-5 text-slate-400" />
-            <input
-              type="text"
+        {/* Gemini Prompt Composer with ambient #bfd1d9 aura */}
+        <div
+          className="animate-fade-up relative mx-auto mt-7 max-w-3xl"
+          style={{ animationDelay: "70ms" }}
+        >
+          <div
+            aria-hidden="true"
+            className="animate-aura pointer-events-none absolute -inset-1 rounded-[28px] bg-gradient-to-r from-[#bfd1d9]/70 via-[#9fc0ce]/45 to-[#bfd1d9]/70 blur-md"
+          />
+          <form
+            onSubmit={handleSubmit}
+            className="relative rounded-3xl border border-[#bfd1d9] bg-white p-3 shadow-lg shadow-[#bfd1d9]/30 transition duration-200 focus-within:border-[#1b4d5c] focus-within:ring-2 focus-within:ring-[#bfd1d9] sm:p-4"
+          >
+            <textarea
+              rows={2}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder='Search e.g. "curcumin solid lipid nanoparticles"...'
-              className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 pl-11 pr-4 text-base text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none sm:text-sm"
-            />
-          </div>
-          <select
-            value={selectedDomain}
-            onChange={(e) => setSelectedDomain(e.target.value)}
-            className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-700 focus:border-teal-600 focus:outline-none sm:text-sm"
-          >
-            <option value="">All Pharmacy Domains</option>
-            {PHARMACY_DOMAINS.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.title}
-              </option>
-            ))}
-          </select>
-          <button
-            type="submit"
-            className="min-h-[44px] w-full rounded-xl bg-teal-700 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 sm:w-auto"
-          >
-            Search Literature
-          </button>
-        </form>
-      </section>
-
-      <section className="space-y-3 sm:space-y-4">
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="text-lg font-semibold text-slate-900">
-            Domain-Filtered Topic Explorer
-          </h2>
-          <span className="text-xs text-slate-500">
-            Tap a discipline to launch a curated search
-          </span>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {PHARMACY_DOMAINS.map((domain) => {
-            const Icon = domain.icon;
-            return (
-              <button
-                key={domain.id}
-                type="button"
-                onClick={() =>
-                  router.push(
-                    `/search?q=${encodeURIComponent(domain.sampleQuery)}&domain=${domain.id}`
-                  )
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  runSearch(query, selectedDomain);
                 }
-                className="flex flex-col items-start rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-xs transition hover:border-teal-400 hover:shadow-md"
+              }}
+              placeholder={
+                activeModel
+                  ? `Ask ${activeModel.title} (e.g. "${activeModel.samplePrompts[0]}")...`
+                  : 'Ask Omni-Pharma (e.g. "curcumin solid lipid nanoparticles" or "aloe vera face wash")...'
+              }
+              className="w-full resize-none bg-transparent px-2 py-1.5 text-base text-[#0e2229] placeholder:text-[#78919b] focus:outline-none"
+            />
+
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#e6eff3] pt-2.5">
+              {/* Pharmacy Domain as Model Selector */}
+              <div className="relative flex min-w-0 items-center">
+                <Sparkles className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#1b4d5c]" />
+                <select
+                  value={selectedDomain}
+                  onChange={(e) => handleDomainSelectChange(e.target.value)}
+                  aria-label="Select Pharmacy Domain Model"
+                  className="min-h-[38px] max-w-full appearance-none rounded-full border border-[#bfd1d9] bg-[#eef5f8] py-1.5 pl-8 pr-8 text-xs font-semibold text-[#1b4d5c] transition hover:bg-[#dfe9ee] focus:border-[#1b4d5c] focus:outline-none sm:text-sm"
+                >
+                  <option value="">Omni-Pharma (All Models)</option>
+                  {PHARMACY_DOMAIN_MODELS.map((model) => (
+                    <option key={model.id} value={model.id}>
+                      {model.title}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-[#1b4d5c]" />
+              </div>
+
+              <button
+                type="submit"
+                disabled={!query.trim()}
+                aria-label="Search literature"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1b4d5c] text-white shadow-sm transition duration-200 hover:scale-105 hover:bg-[#143b47] active:scale-95 disabled:cursor-not-allowed disabled:bg-[#bfd1d9] disabled:text-[#46606b] disabled:hover:scale-100"
               >
-                <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
-                  <Icon className="h-5 w-5" />
-                </span>
-                <h3 className="text-base font-semibold text-slate-900">
-                  {domain.title}
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                  {domain.subtitle}
-                </p>
-                <span className="mt-4 text-xs font-medium text-teal-700">
-                  Explore: &ldquo;{domain.sampleQuery}&rdquo; →
-                </span>
+                <ArrowUp className="h-5 w-5" />
               </button>
-            );
-          })}
+            </div>
+          </form>
+        </div>
+
+        {/* Gemini-style quick prompt suggestion pills */}
+        <div
+          className="animate-fade-up mx-auto mt-5 flex max-w-3xl flex-wrap items-center justify-center gap-2"
+          style={{ animationDelay: "130ms" }}
+        >
+          {quickPrompts.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              onClick={() => {
+                setQuery(prompt);
+                runSearch(prompt, selectedDomain);
+              }}
+              className="rounded-full border border-[#bfd1d9] bg-white/90 px-3.5 py-1.5 text-xs font-medium text-[#2c4954] transition duration-200 hover:-translate-y-0.5 hover:border-[#1b4d5c] hover:bg-[#e6eff3] hover:text-[#0e2229] active:scale-95"
+            >
+              {prompt}
+            </button>
+          ))}
         </div>
       </section>
-
-      <SafetyBanner />
     </div>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto flex min-h-[calc(100vh-9rem)] max-w-4xl items-center justify-center">
+          <div className="h-10 w-64 animate-pulse rounded-full bg-[#e6eff3]" />
+        </div>
+      }
+    >
+      <HomeComposerContent />
+    </Suspense>
   );
 }

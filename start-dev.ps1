@@ -7,7 +7,7 @@ $root = Split-Path -Parent $MyInvocation.MyCommand.Path
         Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue
     }
 }
-Remove-Item -Recurse -Force "$root\frontend\.next" -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force "$root\frontend\.next", "$root\frontend\.next-dev" -ErrorAction SilentlyContinue
 
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "Set-Location -LiteralPath '$root\backend'; .\.venv\Scripts\uvicorn.exe app.main:app --port 8000"
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "Set-Location -LiteralPath '$root\frontend'; npm run dev"

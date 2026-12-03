@@ -1,10 +1,18 @@
 import type { Metadata, Viewport } from "next";
-import { AuthGate, AuthProvider } from "@/components/AuthProvider";
-import { Navbar } from "@/components/Navbar";
+import { Bodoni_Moda } from "next/font/google";
+import { AppShell } from "@/components/AppShell";
+import { AuthProvider } from "@/components/AuthProvider";
 import "./globals.css";
 
+const vogueDisplay = Bodoni_Moda({
+  subsets: ["latin"],
+  axes: ["opsz"],
+  variable: "--font-vogue-display",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "PharmaProject Hub — Pharmacy Research & Project-Blueprint Platform",
+  title: "PHARMELYX — Pharmacy Research & Project-Blueprint Platform",
   description:
     "Live biomedical literature aggregation and structured pharmaceutical laboratory project blueprints.",
   icons: {
@@ -23,16 +31,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={vogueDisplay.variable} suppressHydrationWarning>
       <body
         suppressHydrationWarning
-        className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-900 antialiased"
+        className="min-h-screen overflow-x-hidden bg-[#f3f7f9] text-[#0e2229] antialiased"
       >
         <AuthProvider>
-          <Navbar />
-          <main className="mx-auto max-w-6xl px-3.5 py-5 sm:px-6 sm:py-8">
-            <AuthGate>{children}</AuthGate>
-          </main>
+          <AppShell>{children}</AppShell>
         </AuthProvider>
       </body>
     </html>

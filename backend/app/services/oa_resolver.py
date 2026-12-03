@@ -6,6 +6,7 @@ from typing import List, Optional
 import httpx
 
 from app.core.config import get_settings
+from app.core.security import UNPAYWALL_SEMAPHORE
 from app.schemas.blueprint import PaperResult
 
 settings = get_settings()
@@ -46,10 +47,8 @@ async def enrich_oa_links(client: httpx.AsyncClient, papers: List[PaperResult], 
     if not targets:
         return papers
 
-    sem = asyncio.Semaphore(5)
-
     async def _lookup(idx: int, paper: PaperResult) -> tuple[int, Optional[str]]:
-        async with sem:
+        async with UNPAYWALL_SEMAPHORE:
             return idx, await resolve_open_access_pdf(client, paper.doi)
 
     resolved = await asyncio.gather(*(_lookup(idx, p) for idx, p in targets), return_exceptions=True)

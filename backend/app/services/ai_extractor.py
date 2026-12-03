@@ -10,7 +10,12 @@ import httpx
 from fastapi import HTTPException, status
 
 from app.core.config import get_settings
-from app.core.security import screen_controlled_substances, wrap_untrusted_paper_text
+from app.core.http_client import get_shared_http_client
+from app.core.security import (
+    GEMINI_SEMAPHORE,
+    screen_controlled_substances,
+    wrap_untrusted_paper_text,
+)
 from app.schemas.blueprint import (
     BlueprintData,
     LLMBlueprintExtraction,
@@ -40,8 +45,8 @@ async def fetch_europe_pmc_methods_text(pmcid: Optional[str]) -> Optional[str]:
         return None
     url = f"https://www.ebi.ac.uk/europepmc/webservices/rest/{pmcid}/fullTextXML"
     try:
-        async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
-            resp = await client.get(url)
+        client = get_shared_http_client()
+        resp = await client.get(url, timeout=15.0)
         if resp.status_code != 200 or not resp.text.strip():
             return None
 
@@ -184,11 +189,13 @@ async def _post_gemini_with_retries(
 
     for attempt in range(attempts):
         try:
-            resp = await client.post(
-                endpoint,
-                params={"key": settings.gemini_api_key},
-                json=payload,
-            )
+            async with GEMINI_SEMAPHORE:
+                resp = await client.post(
+                    endpoint,
+                    params={"key": settings.gemini_api_key},
+                    json=payload,
+                    timeout=45.0,
+                )
         except httpx.RequestError as exc:
             last_status = 503
             last_text = str(exc)
@@ -243,22 +250,22 @@ async def _invoke_gemini_extraction(title: str, wrapped_paper_text: str) -> LLMB
     }
 
     transient_codes = {429, 500, 502, 503, 504}
-    async with httpx.AsyncClient(timeout=45.0) as client:
-        resp, primary_status, primary_text = await _post_gemini_with_retries(
-            client, settings.gemini_model, payload, attempts=3
-        )
+    client = get_shared_http_client()
+    resp, primary_status, primary_text = await _post_gemini_with_retries(
+        client, settings.gemini_model, payload, attempts=3
+    )
 
-        if (resp is None or resp.status_code != 200) and (
-            primary_status in transient_codes or primary_status == 404
-        ):
-            fallback_models = await _discover_fallback_models(client, settings.gemini_model)
-            for fb_model in fallback_models:
-                fb_resp, _, _ = await _post_gemini_with_retries(
-                    client, fb_model, payload, attempts=2
-                )
-                if fb_resp is not None and fb_resp.status_code == 200:
-                    resp = fb_resp
-                    break
+    if (resp is None or resp.status_code != 200) and (
+        primary_status in transient_codes or primary_status == 404
+    ):
+        fallback_models = await _discover_fallback_models(client, settings.gemini_model)
+        for fb_model in fallback_models:
+            fb_resp, _, _ = await _post_gemini_with_retries(
+                client, fb_model, payload, attempts=2
+            )
+            if fb_resp is not None and fb_resp.status_code == 200:
+                resp = fb_resp
+                break
 
     if resp is None or resp.status_code != 200:
         out_status = (

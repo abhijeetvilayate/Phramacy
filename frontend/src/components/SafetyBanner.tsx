@@ -12,7 +12,7 @@ const DEFAULT_DISCLAIMER =
 
 export function SafetyBanner({ disclaimer }: SafetyBannerProps) {
   return (
-    <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 shadow-sm">
+    <div className="rounded-2xl border border-amber-300/90 bg-amber-50/90 p-4 text-amber-950 shadow-xs">
       <div className="flex items-start gap-3">
         <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
         <div className="text-xs leading-relaxed sm:text-sm">

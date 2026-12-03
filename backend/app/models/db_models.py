@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
+from sqlalchemy import DateTime, Enum, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -40,6 +40,7 @@ class PaperCache(Base):
     """Deduplicated canonical paper metadata and OA PDF links (`papers_cache`)."""
 
     __tablename__ = "papers_cache"
+    __table_args__ = (Index("idx_papers_cache_updated_at", "updated_at"),)
 
     doi: Mapped[str] = mapped_column(String(255), primary_key=True)
     pmid: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
@@ -88,6 +89,10 @@ class UserProject(Base):
     """Student/faculty saved thesis workspace table (`user_projects`)."""
 
     __tablename__ = "user_projects"
+    __table_args__ = (
+        Index("idx_user_projects_user_updated", "user_id", "updated_at"),
+        Index("idx_user_projects_blueprint_id", "blueprint_id"),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     user_id: Mapped[str] = mapped_column(

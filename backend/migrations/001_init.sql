@@ -57,7 +57,10 @@ CREATE TABLE IF NOT EXISTS user_projects (
 );
 
 CREATE INDEX IF NOT EXISTS idx_blueprints_doi ON blueprints(doi);
+CREATE INDEX IF NOT EXISTS idx_papers_cache_updated_at ON papers_cache(updated_at);
 CREATE INDEX IF NOT EXISTS idx_user_projects_user_id ON user_projects(user_id);
+CREATE INDEX IF NOT EXISTS idx_user_projects_user_updated ON user_projects(user_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_user_projects_blueprint_id ON user_projects(blueprint_id);
 
 -- Section 6.4: PostgreSQL Row-Level Security (RLS) on user_projects
 ALTER TABLE user_projects ENABLE ROW LEVEL SECURITY;

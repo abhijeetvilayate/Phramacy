@@ -79,33 +79,38 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="mx-auto flex min-h-[75vh] max-w-md flex-col justify-center py-4">
-      <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+    <div className="animate-fade-up mx-auto flex min-h-[75vh] max-w-md flex-col justify-center py-4">
+      <div className="relative">
+        <div
+          aria-hidden="true"
+          className="animate-aura pointer-events-none absolute -inset-1 rounded-[28px] bg-gradient-to-br from-[#bfd1d9]/75 via-[#a6c4d1]/45 to-[#bfd1d9]/75 blur-md"
+        />
+        <div className="relative rounded-3xl border border-[#bfd1d9] bg-white p-6 shadow-xl shadow-[#bfd1d9]/30 sm:p-8">
         <div className="mb-6 flex items-center gap-3">
           <img
             src="/logo.svg"
-            alt="PharmaProject Hub Logo"
-            className="h-12 w-12 shrink-0 rounded-2xl bg-black object-contain p-0.5 shadow-xs"
+            alt="PHARMELYX Logo"
+            className="h-12 w-12 shrink-0 rounded-2xl bg-black object-contain p-0.5 ring-1 ring-[#bfd1d9]"
           />
           <div>
-            <h1 className="text-xl font-bold text-slate-900">
+            <h1 className="text-xl font-bold text-[#0e2229]">
               {mode === "login"
-                ? "Sign In to PharmaProject Hub"
+                ? "Sign In to PHARMELYX"
                 : mode === "register"
                 ? "Register Authorized Account"
                 : "Change Account Password"}
             </h1>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[#546f7a]">
               {mode === "change-password"
                 ? "Verify your current password to set a new bcrypt-hashed password"
-                : "Authenticated access required for literature search & blueprints"}
+                : "Authenticated access required for Pharmacy Domain Models"}
             </p>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 text-sm">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label className="mb-1 block text-xs font-semibold text-[#2c4954]">
               Username / Email
             </label>
             <input
@@ -115,12 +120,12 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@institution.edu"
-              className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-base text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none sm:text-sm"
+              className="min-h-[44px] w-full rounded-2xl border border-[#bfd1d9] bg-[#f3f7f9] px-3.5 py-2.5 text-base text-[#0e2229] focus:border-[#1b4d5c] focus:bg-white focus:outline-none sm:text-sm"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label className="mb-1 block text-xs font-semibold text-[#2c4954]">
               {mode === "change-password" ? "Current Password" : "Password"}
             </label>
             <input
@@ -135,14 +140,14 @@ export default function LoginPage() {
                   ? "Enter current password"
                   : "Minimum 8 characters"
               }
-              className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-base text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none sm:text-sm"
+              className="min-h-[44px] w-full rounded-2xl border border-[#bfd1d9] bg-[#f3f7f9] px-3.5 py-2.5 text-base text-[#0e2229] focus:border-[#1b4d5c] focus:bg-white focus:outline-none sm:text-sm"
             />
           </div>
 
           {mode === "change-password" && (
             <>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-[#2c4954]">
                   New Password
                 </label>
                 <input
@@ -153,12 +158,12 @@ export default function LoginPage() {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Minimum 8 characters"
-                  className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-base text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none sm:text-sm"
+                  className="min-h-[44px] w-full rounded-2xl border border-[#bfd1d9] bg-[#f3f7f9] px-3.5 py-2.5 text-base text-[#0e2229] focus:border-[#1b4d5c] focus:bg-white focus:outline-none sm:text-sm"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-[#2c4954]">
                   Confirm New Password
                 </label>
                 <input
@@ -169,7 +174,7 @@ export default function LoginPage() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Re-enter new password"
-                  className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-base text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none sm:text-sm"
+                  className="min-h-[44px] w-full rounded-2xl border border-[#bfd1d9] bg-[#f3f7f9] px-3.5 py-2.5 text-base text-[#0e2229] focus:border-[#1b4d5c] focus:bg-white focus:outline-none sm:text-sm"
                 />
               </div>
             </>
@@ -179,7 +184,7 @@ export default function LoginPage() {
             <>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-[#2c4954]">
                     Role
                   </label>
                   <select
@@ -187,14 +192,14 @@ export default function LoginPage() {
                     onChange={(e) =>
                       setRole(e.target.value as "student" | "faculty")
                     }
-                    className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-base text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none sm:text-sm"
+                    className="min-h-[44px] w-full rounded-2xl border border-[#bfd1d9] bg-[#f3f7f9] px-3 py-2.5 text-base text-[#0e2229] focus:border-[#1b4d5c] focus:bg-white focus:outline-none sm:text-sm"
                   >
                     <option value="student">Student</option>
                     <option value="faculty">Faculty</option>
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-[#2c4954]">
                     Institution
                   </label>
                   <input
@@ -202,14 +207,14 @@ export default function LoginPage() {
                     value={institution}
                     onChange={(e) => setInstitution(e.target.value)}
                     placeholder="e.g. NIPER / ICT"
-                    className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-base text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none sm:text-sm"
+                    className="min-h-[44px] w-full rounded-2xl border border-[#bfd1d9] bg-[#f3f7f9] px-3.5 py-2.5 text-base text-[#0e2229] focus:border-[#1b4d5c] focus:bg-white focus:outline-none sm:text-sm"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                  <KeyRound className="h-3.5 w-3.5 text-teal-700" />
+                <label className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-[#2c4954]">
+                  <KeyRound className="h-3.5 w-3.5 text-[#1b4d5c]" />
                   Special Registration Key
                 </label>
                 <input
@@ -218,20 +223,20 @@ export default function LoginPage() {
                   value={registrationKey}
                   onChange={(e) => setRegistrationKey(e.target.value)}
                   placeholder="Enter administrator registration key"
-                  className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-base text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none sm:text-sm"
+                  className="min-h-[44px] w-full rounded-2xl border border-[#bfd1d9] bg-[#f3f7f9] px-3.5 py-2.5 text-base text-[#0e2229] focus:border-[#1b4d5c] focus:bg-white focus:outline-none sm:text-sm"
                 />
               </div>
             </>
           )}
 
           {successMsg && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800">
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800">
               {successMsg}
             </div>
           )}
 
           {error && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+            <div className="rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
               {error}
             </div>
           )}
@@ -239,7 +244,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[#1b4d5c] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#143b47] disabled:opacity-60"
           >
             <Lock className="h-4 w-4" />
             {submitting
@@ -252,20 +257,20 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="mt-5 flex flex-col gap-2 border-t border-slate-100 pt-4 text-center">
+        <div className="mt-5 flex flex-col gap-2 border-t border-[#e6eff3] pt-4 text-center">
           {mode === "login" && (
             <>
               <button
                 type="button"
                 onClick={() => switchMode("change-password")}
-                className="text-xs font-semibold text-slate-600 hover:text-teal-700 hover:underline"
+                className="text-xs font-semibold text-[#3b5560] hover:text-[#1b4d5c] hover:underline"
               >
                 Change password
               </button>
               <button
                 type="button"
                 onClick={() => switchMode("register")}
-                className="text-xs font-semibold text-teal-700 hover:underline"
+                className="text-xs font-semibold text-[#1b4d5c] hover:underline"
               >
                 Have a special registration key? Register a new account
               </button>
@@ -276,16 +281,17 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => switchMode("login")}
-              className="text-xs font-semibold text-teal-700 hover:underline"
+              className="text-xs font-semibold text-[#1b4d5c] hover:underline"
             >
               Back to Sign In
             </button>
           )}
         </div>
 
-        <div className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
+        <div className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-[#5f7a85]">
           <ShieldCheck className="h-3.5 w-3.5" />
           Protected with bcrypt &amp; HttpOnly JWT session cookies
+        </div>
         </div>
       </div>
     </div>
